@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # ====== Configuration ======
 TELEGRAM_BOT_TOKEN = os.environ.get("BOT_TOKEN") or "YOUR_BOT_TOKEN_HERE"
 SARGALAY_API_KEY = os.environ.get("SARGALAY_KEY") or "YOUR_SARGALAY_KEY_HERE"
-SARGALAY_URL = "https://api.sargalay.com/v1/chat/completions"
+SARGALAY_URL = "https://api.sargalay.com/v1"
 
 ADMIN_IDS = [1119128553]
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "mysecret123")
