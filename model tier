@@ -64,22 +64,64 @@ PLAN_LIMITS = {
     "free": {
         "limit": 200,
         "price": 0,
-        "prices": {"1m": 0, "3m": 0, "12m": 0}
+        "prices": {"1m": 0, "3m": 0, "12m": 0},
+        "max_tokens": 600,
+        "model_tier": "free"
     },
     "basic": {
         "limit": 10000,
-        "price": 7000,        # 10000 ကနေ 7000 သို့ လျှော့
-        "prices": {"1m": 7000, "3m": 17500, "12m": 56000}
+        "price": 7000,
+        "prices": {"1m": 7000, "3m": 17500, "12m": 56000},
+        "max_tokens": 1000,
+        "model_tier": "standard"
     },
     "premium": {
         "limit": 30000,
-        "price": 20000,       # 30000 ကနေ 20000 သို့ လျှော့
-        "prices": {"1m": 20000, "3m": 50000, "12m": 160000}
+        "price": 20000,
+        "prices": {"1m": 20000, "3m": 50000, "12m": 160000},
+        "max_tokens": 1500,
+        "model_tier": "standard"
     },
     "premium_plus": {
         "limit": 50000,
-        "price": 35000,       # 50000 ကနေ 35000 သို့ လျှော့
-        "prices": {"1m": 35000, "3m": 87500, "12m": 280000}
+        "price": 35000,
+        "prices": {"1m": 35000, "3m": 87500, "12m": 280000},
+        "max_tokens": 2000,MODEL_TIERS = {
+    "free": {
+        "primary": "prime-intellect/intellect-4:free",
+        "fallback": "deepseek/deepseek-v4.1-flash",
+        "max_tokens": 600,
+    },
+    "standard": {
+        "primary": "deepseek/deepseek-v4.1-flash",
+        "fallback": "prime-intellect/intellect-4:free",
+        "max_tokens": 1000,
+    },
+    "pro": {
+        "primary": "deepseek/deepseek-v4.1-flash-1017",
+        "fallback": "deepseek/deepseek-v4.1-flash",
+        "max_tokens": 2000,
+    }
+}
+        "model_tier": "pro"
+    }
+}
+
+MODEL_TIERS = {
+    "free": {
+        "primary": "prime-intellect/intellect-4:free",
+        "fallback": "deepseek/deepseek-v4.1-flash",
+        "max_tokens": 600,
+    },
+    "standard": {
+        "primary": "deepseek/deepseek-v4.1-flash",
+        "fallback": "prime-intellect/intellect-4:free",
+        "max_tokens": 1000,
+    },
+    "pro": {
+        "primary": "deepseek/deepseek-v4.1-flash-1017",
+        "fallback": "deepseek/deepseek-v4.1-flash",
+        "max_tokens": 2000,
     }
 }
 # ====== Feature Limits for Image Generation ======
@@ -989,11 +1031,18 @@ async def ask_model(prompt: str, user_id: str = None) -> str:
     user_context = ""
     cache_allowed = True
     cache_key = f"{prompt.strip()}|{user_id}"
+    model_tier = "free"        # ← ထည့်ပါ
+    max_tokens = 600           # ← ထည့်ပါ
 
     if user_id:
         user_data = get_user(user_id)
         if user_data:
             (plan, usage, proof_status, _, _, _, goals, weaknesses, dream, career, money_mindset, relationship, birthdate) = user_data
+            # ← ဒီနေရာမှာ ပလန်အလိုက် tier နဲ့ max_tokens သတ်မှတ်ပါ
+            plan_config = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
+            model_tier = plan_config.get("model_tier", "free")
+            max_tokens = plan_config.get("max_tokens", 600)
+            
             if any([goals, weaknesses, dream, career, money_mindset, relationship, birthdate]):
                 cache_allowed = False
                 user_context = "\n\n[အသုံးပြုသူ၏ ကိုယ်ရေးအချက်အလက်များ]\n"
@@ -1010,76 +1059,11 @@ async def ask_model(prompt: str, user_id: str = None) -> str:
         if cached:
             return cached
 
-    # DeepSeek Retry
-    for attempt in range(2):
-        try:
-            async with httpx.AsyncClient(timeout=30) as client:
-                response = await client.post(
-                    OPENROUTER_URL,
-                    headers={
-                        "Authorization": f"Bearer {OPENROUTER_API_KEY.strip()}",
-                        "Content-Type": "application/json"
-                    },
-                    json={
-                        "model": "deepseek-chat",
-                        "messages": [
-                            {"role": "system", "content": system_prompt + user_context},
-                            {"role": "user", "content": prompt}
-                        ],
-                        "max_tokens": 800,
-                        "temperature": 0.85
-                    },
-                )
-                result = response.json()
-                if "choices" in result and len(result["choices"]) > 0:
-                    final_answer = result["choices"][0]["message"]["content"].strip()
-                    if cache_allowed:
-                        save_cached_response(cache_key, final_answer)
-                    return final_answer
-                elif "error" in result:
-                    raise Exception(result["error"]["message"])
-                else:
-                    raise Exception("Unexpected API response: " + str(result))
-        except Exception as e:
-            if attempt == 1:
-                logger.error(f"DeepSeek failed: {e}. Falling back to GPT-4o-mini.")
-                break
-            await asyncio.sleep(2 ** attempt)
-
-    # GPT-4o-mini Retry
-    for attempt in range(2):
-        try:
-            async with httpx.AsyncClient(timeout=30) as client:
-                response = await client.post(
-                    OPENROUTER_URL,
-                    headers={
-                        "Authorization": f"Bearer {OPENROUTER_API_KEY.strip()}",
-                        "Content-Type": "application/json"
-                    },
-                    json={
-                        "model": "gpt-4o-mini",
-                        "messages": [
-                            {"role": "system", "content": system_prompt + user_context},
-                            {"role": "user", "content": prompt}
-                        ],
-                        "max_tokens": 800,
-                        "temperature": 0.85
-                    },
-                )
-                result = response.json()
-                if "choices" in result and len(result["choices"]) > 0:
-                    final_answer = result["choices"][0]["message"]["content"].strip()
-                    if cache_allowed:
-                        save_cached_response(cache_key, final_answer)
-                    return final_answer
-                elif "error" in result:
-                    raise Exception(result["error"]["message"])
-                else:
-                    raise Exception("Unexpected API response: " + str(result))
-        except Exception as e:
-            if attempt == 1:
-                raise e
-            await asyncio.sleep(2 ** attempt)
+    # ← ဒီနေရာမှာ tier အလိုက် မော်ဒယ်ရွေးပါ
+    tier_config = MODEL_TIERS.get(model_tier, MODEL_TIERS["free"])
+    primary_model = tier_config["primary"]
+    fallback_model = tier_config["fallback"]
+    max_tokens = tier_config["max_tokens"]
 
 async def send_daily_coaching(bot):
     try:
