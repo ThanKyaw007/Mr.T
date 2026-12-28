@@ -62,32 +62,32 @@ PAYMENT_INFO = (
 
 PLAN_LIMITS = {
     "free": {
-        "limit": 80,
+        "limit": 200,
         "price": 0,
         "prices": {"1m": 0, "3m": 0, "12m": 0}
     },
     "basic": {
-        "limit": 1000,
+        "limit": 10000,
         "price": 7000,        # 10000 ကနေ 7000 သို့ လျှော့
         "prices": {"1m": 7000, "3m": 17500, "12m": 56000}
     },
     "premium": {
-        "limit": 3000,
+        "limit": 30000,
         "price": 20000,       # 30000 ကနေ 20000 သို့ လျှော့
         "prices": {"1m": 20000, "3m": 50000, "12m": 160000}
     },
     "premium_plus": {
-        "limit": 10000,
+        "limit": 50000,
         "price": 35000,       # 50000 ကနေ 35000 သို့ လျှော့
         "prices": {"1m": 35000, "3m": 87500, "12m": 280000}
     }
 }
 # ====== Feature Limits for Image Generation ======
 IMAGE_LIMITS = {
-    "free": 5,
-    "basic": 100,
-    "premium": 500,
-    "premium_plus": 2000
+    "free": 100,
+    "basic": 1000,
+    "premium": 5000,
+    "premium_plus": 20000
 }
 TTS_CHAR_LIMITS = {
     "free": 100,
