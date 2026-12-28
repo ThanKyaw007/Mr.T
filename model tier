@@ -41,8 +41,8 @@ logger = logging.getLogger(__name__)
 
 # ====== Configuration ======
 TELEGRAM_BOT_TOKEN = os.environ.get("BOT_TOKEN") or "YOUR_BOT_TOKEN_HERE"
-OPENROUTER_API_KEY = os.environ.get("OR_KEY") or "YOUR_OPENROUTER_KEY_HERE"
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+SARGALAY_API_KEY = os.environ.get("SARGALAY_KEY") or "YOUR_SARGALAY_KEY_HERE"
+SARGALAY_URL = "https://api.sargalay.com/v1/chat/completions"
 
 ADMIN_IDS = [1119128553]
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "mysecret123")
@@ -1119,6 +1119,15 @@ async def ask_model(prompt: str, user_id: str = None) -> str:
             if attempt == 1:
                 raise e
             await asyncio.sleep(2 ** attempt)
+
+                    except Exception as e:
+            if attempt == 1:
+                raise e
+            await asyncio.sleep(2 ** attempt)
+
+    return "⚠️ ကျွန်တော် အခုအချိန်မှာ မဖြေနိုင်ပါဘူး။ ခဏနေပြီး ထပ်ကြိုးစားကြည့်ပါ။"
+
+async def send_daily_coaching(bot):
 
 async def send_daily_coaching(bot):
     try:
