@@ -86,23 +86,7 @@ PLAN_LIMITS = {
         "limit": 50000,
         "price": 35000,
         "prices": {"1m": 35000, "3m": 87500, "12m": 280000},
-        "max_tokens": 2000,MODEL_TIERS = {
-    "free": {
-        "primary": "prime-intellect/intellect-4:free",
-        "fallback": "deepseek/deepseek-v4.1-flash",
-        "max_tokens": 600,
-    },
-    "standard": {
-        "primary": "deepseek/deepseek-v4.1-flash",
-        "fallback": "prime-intellect/intellect-4:free",
-        "max_tokens": 1000,
-    },
-    "pro": {
-        "primary": "deepseek/deepseek-v4.1-flash-1017",
-        "fallback": "deepseek/deepseek-v4.1-flash",
         "max_tokens": 2000,
-    }
-}
         "model_tier": "pro"
     }
 }
@@ -1064,6 +1048,77 @@ async def ask_model(prompt: str, user_id: str = None) -> str:
     primary_model = tier_config["primary"]
     fallback_model = tier_config["fallback"]
     max_tokens = tier_config["max_tokens"]
+
+        # Primary model retry
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post(
+                    OPENROUTER_URL,
+                    headers={
+                        "Authorization": f"Bearer {OPENROUTER_API_KEY.strip()}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": primary_model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt + user_context},
+                            {"role": "user", "content": prompt}
+                        ],
+                        "max_tokens": max_tokens,
+                        "temperature": 0.85
+                    },
+                )
+                result = response.json()
+                if "choices" in result and len(result["choices"]) > 0:
+                    final_answer = result["choices"][0]["message"]["content"].strip()
+                    if cache_allowed:
+                        save_cached_response(cache_key, final_answer)
+                    return final_answer
+                elif "error" in result:
+                    raise Exception(result["error"]["message"])
+                else:
+                    raise Exception("Unexpected API response: " + str(result))
+        except Exception as e:
+            if attempt == 1:
+                logger.error(f"{primary_model} failed: {e}. Falling back to {fallback_model}.")
+                break
+            await asyncio.sleep(2 ** attempt)
+
+    # Fallback model retry
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post(
+                    OPENROUTER_URL,
+                    headers={
+                        "Authorization": f"Bearer {OPENROUTER_API_KEY.strip()}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": fallback_model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt + user_context},
+                            {"role": "user", "content": prompt}
+                        ],
+                        "max_tokens": max_tokens,
+                        "temperature": 0.85
+                    },
+                )
+                result = response.json()
+                if "choices" in result and len(result["choices"]) > 0:
+                    final_answer = result["choices"][0]["message"]["content"].strip()
+                    if cache_allowed:
+                        save_cached_response(cache_key, final_answer)
+                    return final_answer
+                elif "error" in result:
+                    raise Exception(result["error"]["message"])
+                else:
+                    raise Exception("Unexpected API response: " + str(result))
+        except Exception as e:
+            if attempt == 1:
+                raise e
+            await asyncio.sleep(2 ** attempt)
 
 async def send_daily_coaching(bot):
     try:
