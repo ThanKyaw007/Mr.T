@@ -1127,7 +1127,6 @@ async def ask_model(prompt: str, user_id: str = None) -> str:
 
     return "⚠️ ကျွန်တော် အခုအချိန်မှာ မဖြေနိုင်ပါဘူး။ ခဏနေပြီး ထပ်ကြိုးစားကြည့်ပါ။"
 
-async def send_daily_coaching(bot):
 
 async def send_daily_coaching(bot):
     try:
